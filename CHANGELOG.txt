@@ -1,0 +1,6 @@
+v1.0 (2026-11-25)
+- Initial read-only release: scans .ps1, .py, .json, .md, .env, .bat for
+  API keys/tokens and hardcoded Windows user paths.
+- Outputs masked console summary + UTF-8 BOM CSV report and supports
+  -FailOnFindings for CI/pre-release gates.
+- Windows PowerShell 5.1 compatible with -LiteralPath and MIT LICENSE.txt.
