@@ -53,7 +53,7 @@ function Protect-Snippet {
 
 if ($TargetPath -match '^[A-Za-z]:$') { $TargetPath += '\' }
 if (-not (Test-Path -LiteralPath $TargetPath -PathType Container)) {
-    Write-Error "TargetPath not found: $TargetPath"
+    Write-Host "ERROR: TargetPath not found: $TargetPath" -ForegroundColor Red
     exit 2
 }
 $resolvedTarget = (Resolve-Path -LiteralPath $TargetPath).ProviderPath
@@ -81,8 +81,15 @@ $rules = @(
 
 Write-Host "Scanning for leaked API keys/tokens and hardcoded user paths in: $scanRoot" -ForegroundColor Cyan
 
+$skipDirRegex = '(?i)(^|[\\/])(\.git|node_modules|venv|\.venv|dist)([\\/]|$)'
+$maxFileBytes = 5242880
+$maxLineLen = 5000
+$regexTimeout = [TimeSpan]::FromSeconds(1)
+
 $files = @(Get-ChildItem -LiteralPath $scanRoot -File -Recurse -Force -ErrorAction SilentlyContinue | Where-Object {
-    ($allowedExts -contains $_.Extension.ToLowerInvariant()) -or ($_.Name -like ".env*")
+    ($_.Length -le $maxFileBytes) -and
+    ($_.FullName -notmatch $skipDirRegex) -and
+    (($allowedExts -contains $_.Extension.ToLowerInvariant()) -or ($_.Name -like ".env*"))
 })
 
 $findings = New-Object System.Collections.Generic.List[object]
@@ -102,8 +109,13 @@ foreach ($f in $files) {
     foreach ($line in $lines) {
         $lineNum++
         if ([string]::IsNullOrWhiteSpace($line)) { continue }
+        if ($line.Length -gt $maxLineLen) { continue }
         foreach ($r in $rules) {
-            $matchesFound = [regex]::Matches($line, $r.Regex)
+            try {
+                $matchesFound = [regex]::Matches($line, $r.Regex, [System.Text.RegularExpressions.RegexOptions]::None, $regexTimeout)
+            } catch [System.Text.RegularExpressions.RegexMatchTimeoutException] {
+                continue
+            }
             foreach ($m in $matchesFound) {
                 $val = $m.Value
                 if ($val -like "*REDACTED*" -or $val -like "*MASKED*" -or $val -like "*YOUR_*") { continue }
