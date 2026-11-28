@@ -1,5 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
+cd /d "%~dp0"
 title Windows 11 Secret ^& Hardcoded Path Leak Scanner (v1.2)
 
 :START

@@ -1,8 +1,7 @@
 ﻿<#
 .SYNOPSIS
-    Hardened v1.0: Strictly read-only scanner for leaked API keys/tokens and
-    hardcoded Windows user paths across .ps1, .py, .json, .md, .env, and .bat
-    files (Windows PowerShell 5.1 compatible).
+    Hardened v1.2: Strictly read-only scanner for leaked API keys/tokens and
+    hardcoded Windows user paths across code and config files (PS 5.1 compatible).
 #>
 [CmdletBinding()]
 param(
@@ -66,30 +65,35 @@ if (-not (Test-Path -LiteralPath $OutputFolder -PathType Container)) {
 }
 $OutputFolder = (Resolve-Path -LiteralPath $OutputFolder).ProviderPath
 
-$allowedExts = @(".ps1", ".py", ".json", ".md", ".env", ".bat")
+$allowedExts = @(".ps1", ".psm1", ".py", ".json", ".md", ".env", ".bat", ".yaml", ".yml", ".toml", ".ini", ".js", ".ts")
 
 $rules = @(
-    @{ RuleId = "ANTHROPIC_KEY";       Category = "SECRET";              Regex = 'sk-ant-[A-Za-z0-9_-]{20,}' },
-    @{ RuleId = "OPENAI_KEY";          Category = "SECRET";              Regex = 'sk-(?:proj-)?[A-Za-z0-9_-]{20,}' },
-    @{ RuleId = "GITHUB_TOKEN";        Category = "SECRET";              Regex = '(?:ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})' },
-    @{ RuleId = "GOOGLE_API_KEY";      Category = "SECRET";              Regex = 'AIza[0-9A-Za-z_-]{30,}' },
-    @{ RuleId = "GENERIC_TOKEN_ASSIGN";Category = "SECRET";              Regex = '(?i)\b(?:api_?key|access_?token|auth_?token|secret_?key|token)\s*[:=]\s*["'']?([A-Za-z0-9_\-\.]{16,})["'']?' },
-    @{ RuleId = "WIN_USER_PATH";       Category = "HARDCODED_USER_PATH"; Regex = '(?i)[A-Za-z]:(?:\\|/)Users(?:\\|/)[^\\/\s"''<>|]+' }
+    @{ RuleId = "ANTHROPIC_KEY";        Category = "SECRET";              Regex = 'sk-ant-[A-Za-z0-9_-]{20,}' },
+    @{ RuleId = "OPENAI_KEY";           Category = "SECRET";              Regex = 'sk-(?:proj-)?[A-Za-z0-9_-]{20,}' },
+    @{ RuleId = "GITHUB_TOKEN";         Category = "SECRET";              Regex = '(?:ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})' },
+    @{ RuleId = "GOOGLE_API_KEY";       Category = "SECRET";              Regex = 'AIza[0-9A-Za-z_-]{30,}' },
+    @{ RuleId = "HUGGINGFACE_TOKEN";    Category = "SECRET";              Regex = 'hf_[A-Za-z0-9]{20,}' },
+    @{ RuleId = "AWS_ACCESS_KEY";       Category = "SECRET";              Regex = 'AKIA[0-9A-Z]{16}' },
+    @{ RuleId = "PRIVATE_KEY_BLOCK";    Category = "SECRET";              Regex = '-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----' },
+    @{ RuleId = "GENERIC_TOKEN_ASSIGN"; Category = "SECRET";              Regex = '(?i)["'']?[A-Za-z0-9_]*?(?:api_?key|access_?token|auth_?token|secret_?key|client_?secret|private_?key|token)["'']?\s*[:=]\s*["'']?([A-Za-z0-9_\-\.\/\+]{16,})["'']?' },
+    @{ RuleId = "WIN_USER_PATH";        Category = "HARDCODED_USER_PATH"; Regex = '(?i)[A-Za-z]:(?:\\{1,2}|/)Users(?:\\{1,2}|/)[^\\/\s"''<>|]+' }
 )
 
 Write-Host "Scanning for leaked API keys/tokens and hardcoded user paths in: $scanRoot" -ForegroundColor Cyan
 
 $files = @(Get-ChildItem -LiteralPath $scanRoot -File -Recurse -Force -ErrorAction SilentlyContinue | Where-Object {
-    ($allowedExts -contains $_.Extension.ToLowerInvariant()) -or ($_.Name -ieq ".env")
+    ($allowedExts -contains $_.Extension.ToLowerInvariant()) -or ($_.Name -like ".env*")
 })
 
 $findings = New-Object System.Collections.Generic.List[object]
+$unreadableCount = 0
 
 foreach ($f in $files) {
     $lines = $null
     try {
         $lines = @(Get-Content -LiteralPath $f.FullName -Encoding UTF8 -ErrorAction Stop)
     } catch {
+        $unreadableCount++
         Write-Warning "Could not read '$($f.FullName)': $($_.Exception.Message)"
         continue
     }
@@ -121,7 +125,7 @@ $reportCsv = Join-Path $OutputFolder ("secret_path_leak_report_{0}.csv" -f $stam
 Export-ToolkitCsv -Rows $findings -LiteralPath $reportCsv -Columns @("Category", "RuleId", "FilePath", "LineNumber", "MaskedPreview")
 
 Write-Host ""
-Write-Host ("Scanned {0} file(s) | Findings: {1}" -f $files.Count, $findings.Count) -ForegroundColor $(if ($findings.Count -gt 0) { "Yellow" } else { "Green" })
+Write-Host ("Scanned {0} file(s) | Unreadable: {1} | Findings: {2}" -f $files.Count, $unreadableCount, $findings.Count) -ForegroundColor $(if ($findings.Count -gt 0 -or $unreadableCount -gt 0) { "Yellow" } else { "Green" })
 if ($findings.Count -gt 0) {
     $findings | Format-Table Category, RuleId, LineNumber, MaskedPreview, FilePath -AutoSize | Out-String | Write-Host
 }
