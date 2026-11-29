@@ -1,5 +1,9 @@
 # Windows 11 Secret & Hardcoded Path Leak Scanner (Portable)
 
+> **Prefer a 1-click `.zip` with verified SHA-256 checksums?**
+> Download the free portable launcher package (`$0+`) on [Gumroad](https://smitht365.gumroad.com/l/aaymt?utm_source=github&utm_medium=readme&utm_campaign=secret_leak) — includes `.bat` launcher, offline README, and SHA-256 verification.
+> Need automated MCP config backups, redacted JSON exports, or all 6 Pro Windows 11 PowerShell toolkits? Use code **`GITHUB20`** at checkout for **20% off** the [Complete 6-in-1 PowerShell Suite](https://smitht365.gumroad.com/l/pkbvs?utm_source=github&utm_medium=readme&utm_campaign=secret_leak) (`$49` -> `$39.20`).
+
 **Free, 100% offline, zero-install Windows 10/11 PowerShell scanner** that catches accidentally leaked API keys, access tokens, and hardcoded `C:\Users\<name>\...` paths before you publish code or share configs - strictly read-only, no Python or Docker required (Windows PowerShell 5.1 compatible).
 
 - **Verified Release ZIP (Gumroad `$0+`):** https://smitht365.gumroad.com/l/aaymt
