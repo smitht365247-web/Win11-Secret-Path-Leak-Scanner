@@ -1,3 +1,21 @@
+v1.2 (r3) 2026-11-28 hardening pass
+- Fixed: a target folder that itself sat under a folder named dist, venv or
+  node_modules was skipped entirely and reported clean. Skip rules now apply
+  only inside the scanned folder.
+- Long lines (minified JS, one-line JSON) are now scanned in overlapping
+  pieces instead of being skipped.
+- New patterns: Stripe, Slack tokens and webhooks, GitLab, more GitHub token
+  types, JWTs, passwords in URLs, AWS secret keys, AWS ASIA key IDs.
+- OpenAI pattern no longer matches inside words (e.g. "task-...").
+- Many more file types and named credential files (.npmrc, .netrc, ...).
+- Does not follow junctions or folder symlinks; counts unreadable folders
+  and files over 5 MB, and warns when a scan was incomplete.
+- CSV cells that start with = + - @ are prefixed so Excel cannot run them.
+- README and CHANGELOG brought up to v1.2.
+
+v1.2 (2026-11-25)
+- Version shipped as v1.2 on Gumroad (earlier changes were not logged here).
+
 v1.0 (2026-11-25)
 - Initial read-only release: scans .ps1, .py, .json, .md, .env, .bat for
   API keys/tokens and hardcoded Windows user paths.
