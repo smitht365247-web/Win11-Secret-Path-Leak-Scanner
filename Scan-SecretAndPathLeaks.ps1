@@ -49,12 +49,20 @@ function ConvertTo-SafeCsvText {
     return $Text
 }
 
+function Mask-UserPathString {
+    param([AllowNull()] [string]$PathText)
+    if ([string]::IsNullOrEmpty($PathText)) { return "" }
+    $r = [regex]::Replace($PathText, '(?i)([A-Za-z]:(?:\\+|/)Users(?:\\+|/))([^\\/"''\r\n]+)', '$1[USER]')
+    $r = [regex]::Replace($r, '(?i)((?:^|[\\/])home(?:\\+|/))([^\\/"''\r\n]+)', '$1[USER]')
+    return $r
+}
+
 function Protect-Snippet {
     param([string]$MatchedValue, [string]$Category)
-    if ($Category -eq "HARDCODED_USER_PATH") {
-        return $MatchedValue
-    }
     if ([string]::IsNullOrEmpty($MatchedValue)) { return "[MASKED]" }
+    if ($Category -eq "HARDCODED_USER_PATH") {
+        return (Mask-UserPathString $MatchedValue)
+    }
     if ($MatchedValue.Length -le 6) { return "[MASKED]" }
     return ($MatchedValue.Substring(0, 6) + "...[MASKED]")
 }
@@ -175,10 +183,16 @@ foreach ($f in $files) {
                     if (-not $seen.Add("$($r.RuleId)|$($piece[0] + $m.Index)|$val")) { continue }
                     if ($val -like "*REDACTED*" -or $val -like "*MASKED*" -or $val -like "*YOUR_*") { continue }
                     if ($r.RuleId -eq "OPENAI_KEY" -and $val -like "sk-ant-*") { continue }
+                    $relDisplay = $f.FullName
+                    $rootPrefix = $scanRoot.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+                    if ($relDisplay.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                        $relDisplay = ".\" + $relDisplay.Substring($rootPrefix.Length)
+                    }
+                    $relDisplay = Mask-UserPathString $relDisplay
                     $findings.Add([PSCustomObject]@{
                         Category      = $r.Category
                         RuleId        = $r.RuleId
-                        FilePath      = $f.FullName
+                        FilePath      = $relDisplay
                         LineNumber    = $lineNum
                         MaskedPreview = (Protect-Snippet -MatchedValue $val -Category $r.Category)
                     })
